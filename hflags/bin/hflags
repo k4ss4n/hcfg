@@ -1,0 +1,16 @@
+#!/usr/bin/env python3
+"""hflags - the halogen flag catalog browser.
+
+Fetches upstream halogen FLAGS.md into the workspace flag catalog and
+makes it browsable, headless or interactively. hprofile consumes the
+catalog for its flag picker; see schemas/README.md.
+"""
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
+from hflags.cli import main  # noqa: E402
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "hcfg/hctl/config.schema.json",
+  "title": "hctl local config (hworkspace/config/hctl.json)",
+  "description": "Local, gitignored config for hctl. Schemas are committed; values are per-machine. Missing file or keys fall back to the documented defaults.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "probe_desktop": {
+      "type": "boolean",
+      "default": true,
+      "description": "look for a live Wayland/X session and open viewer windows when starting runners; false forces log-only operation"
+    },
+    "terminal_pref": {
+      "type": "array",
+      "items": { "type": "string", "enum": ["foot", "kitty", "ghostty", "alacritty", "xterm"] },
+      "default": ["foot", "kitty", "ghostty", "alacritty", "xterm"],
+      "description": "terminal emulator preference order for viewer windows (first installed wins)"
+    },
+    "journal_mcp": {
+      "type": "boolean",
+      "default": true,
+      "description": "journal every MCP tools/call into runners/lifecycle.log"
+    }
+  }
+}

@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "hcfg/flags-catalog.schema.json",
+  "title": "halogen flag catalog (workspace/flags.json)",
+  "description": "Written by `hflags update` into <workspace>/flags.json; read by hprofile's flag picker. Machine-generated - edit the source doc upstream instead.",
+  "type": "object",
+  "required": ["schema", "source", "fetched_at", "flags"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": {
+      "const": 1
+    },
+    "source": {
+      "type": "string",
+      "description": "URL or file the catalog was parsed from"
+    },
+    "fetched_at": {
+      "type": "string",
+      "description": "ISO-8601 local timestamp of the fetch"
+    },
+    "flags": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["flag", "default", "description", "section"],
+        "additionalProperties": false,
+        "properties": {
+          "flag": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9_]*$",
+            "description": "environment variable name, e.g. HALOGEN_CTX"
+          },
+          "default": {
+            "type": "string",
+            "description": "verbatim default cell from the docs (may be prose like 'unset: ...')"
+          },
+          "description": {
+            "type": "string"
+          },
+          "section": {
+            "type": "string",
+            "description": "the '## ' heading of the docs section the table sits in"
+          }
+        }
+      }
+    }
+  }
+}

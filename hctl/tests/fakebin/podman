@@ -1,0 +1,77 @@
+#!/usr/bin/env python3
+"""Fake podman for the test suite (tests/fakebin is first on PATH in tests).
+
+run = pid-tracked placeholder that waits for SIGTERM; exec = answers one
+minimal HTTP request on its inherited client socket (stands in for the
+in-container loopback helper); stop = SIGTERM the recorded pid. Port
+semantics are deliberately out of play: a real container loopback lives in
+another netns, and the host relay already owns the host port.
+
+Injection knobs (env):
+  FAKEPOD_STATE       dir holding <container-name> -> pid files
+  FAKEPOD_CRASH       name_prefix whose `run` exits 1 at once (kills the
+                      ready gate -> exercises swap rollback)
+  FAKEPOD_CRASH_DELAY seconds a crashing container lives before exiting
+  FAKEPOD_SLOW        name_prefix whose `exec` answers health slowly
+                      (slow model load -> exercises the cold-start gate)
+  FAKEPOD_SLOW_DELAY  seconds a slow health probe sleeps first (default 8)
+"""
+import os
+import signal
+import sys
+import time
+
+STATE = os.environ.get("FAKEPOD_STATE", "/tmp/fakepod_state")
+os.makedirs(STATE, exist_ok=True)
+a = sys.argv[1:]
+if a and a[0] == "run":
+    name = a[a.index("--name") + 1]
+    open(os.path.join(STATE, name), "w").write(str(os.getpid()))
+    crash = os.environ.get("FAKEPOD_CRASH", "")
+    if crash and name.startswith(crash + "-"):
+        time.sleep(float(os.environ.get("FAKEPOD_CRASH_DELAY", "0")))
+        sys.exit(1)
+    signal.signal(signal.SIGTERM, lambda *x: sys.exit(0))
+    signal.signal(signal.SIGINT, lambda *x: sys.exit(0))
+    signal.pause()
+elif a and a[0] == "stop":
+    try:
+        os.kill(int(open(os.path.join(STATE, a[-1])).read()), signal.SIGTERM)
+    except (OSError, ValueError):
+        pass
+elif a and a[0] == "exec":
+    # a crashing container answers no health: the relay would otherwise
+    # happily serve /health 200 through a dead container (race window)
+    name = a[2] if len(a) > 2 else ""
+    crash = os.environ.get("FAKEPOD_CRASH", "")
+    if crash and name.startswith(crash + "-"):
+        sys.exit(1)
+    slow = os.environ.get("FAKEPOD_SLOW", "")
+    if slow and name.startswith(slow + "-"):
+        # one slow LOAD per container (like a model loading): health stays
+        # silent until FAKEPOD_SLOW_DELAY after the first probe; a probe's
+        # client times out at 2 s, so only probes made after the load can
+        # succeed - each exec sleeps only the time still remaining.
+        delay = float(os.environ.get("FAKEPOD_SLOW_DELAY", "8"))
+        marker = os.path.join(STATE, name + ".slow")
+        if os.path.exists(marker):
+            left = delay - (time.time() - os.path.getmtime(marker))
+        else:
+            open(marker, "a").close()
+            left = delay
+        if left > 0:
+            time.sleep(left)
+    body = b'{"status":"ok"}'
+    head = (b"HTTP/1.0 200 OK\r\nContent-Type: application/json\r\nContent-Length: "
+            + str(len(body)).encode() + b"\r\n\r\n")
+    data = b""
+    try:
+        while b"\r\n\r\n" not in data:
+            chunk = os.read(0, 4096)
+            if not chunk:
+                break
+            data += chunk
+        if data:
+            os.write(1, head + body)
+    except OSError:
+        pass

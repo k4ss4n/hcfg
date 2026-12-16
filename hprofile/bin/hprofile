@@ -1,0 +1,15 @@
+#!/usr/bin/env python3
+"""hprofile - runner profile editor + runner exporter.
+
+Profiles, flags, run settings, TUI, and the generation of self-contained
+hardened podman runners. Consumes hflags' catalog; produces the runners
+hctl drives. See schemas/README.md."""
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
+from hprofile.cli import main  # noqa: E402
+
+if __name__ == "__main__":
+    sys.exit(main())

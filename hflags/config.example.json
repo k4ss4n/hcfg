@@ -1,0 +1,5 @@
+{
+  "flags_url": "https://raw.githubusercontent.com/peonist-ai/halogen-flash-server/main/docs/FLAGS.md",
+  "fetch_timeout_s": 30,
+  "matrix_colors": true
+}

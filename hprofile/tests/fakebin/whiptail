@@ -1,0 +1,45 @@
+#!/usr/bin/env python3
+"""Scripted stand-in for whiptail.
+
+The real edit loop drives the real hprofile/tui.py plumbing; only the
+dialog binary is faked. Answers are consumed in call order from the JSON
+file named by FAKEWHIPTAIL_SCRIPT, keyed by dialog kind:
+
+  menu/inputbox -> answer text written to --output-fd (empty queue = ESC)
+  yesno         -> exit 0 (yes) / 1 (no)
+  msgbox/textbox-> always accepted
+
+Argv is scanned the way real whiptail scans it: an unrecognized token
+starting with '-' is a hard error (rc 3). That makes the old dash-prefixed
+item/prefill crash reproducible here - if the dash-strip in tui.py ever
+regresses, sessions fail loudly instead of quietly writing garbage.
+"""
+import json
+import os
+import sys
+
+KNOWN = {"--title", "--nocancel", "--menu", "--inputbox", "--msgbox",
+         "--yesno", "--textbox", "--output-fd"}
+path = os.environ.get("FAKEWHIPTAIL_SCRIPT")
+a = sys.argv[1:]
+for tok in a:
+    if tok.startswith("-") and tok not in KNOWN:
+        sys.stderr.write(f"(dialog): unknown option '{tok}'\n")
+        sys.exit(3)
+kind = next((k for flag, k in (("--menu", "menu"), ("--inputbox", "inputbox"),
+                               ("--yesno", "yesno"), ("--msgbox", "msgbox"))
+             if flag in a), "textbox")
+answers = json.load(open(path)) if path else {}
+queue = answers.get(kind, [])
+answer = queue.pop(0) if queue else None
+if path:
+    json.dump(answers, open(path, "w"))
+if kind in ("menu", "inputbox"):
+    if answer is None:
+        sys.exit(1)  # empty queue behaves like ESC: abort the flow
+    fd = int(a[a.index("--output-fd") + 1]) if "--output-fd" in a else 1
+    os.write(fd, (str(answer) + "\n").encode())
+    sys.exit(0)
+if kind == "yesno":
+    sys.exit(0 if answer else 1)
+sys.exit(0)

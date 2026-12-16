@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "hcfg/hflags/config.schema.json",
+  "title": "hflags local config (hworkspace/config/hflags.json)",
+  "description": "Optional. Everything has a documented default; an absent file is normal. Copy config.example.json to get started.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "flags_url": {
+      "type": "string",
+      "format": "uri",
+      "default": "https://raw.githubusercontent.com/peonist-ai/halogen-flash-server/main/docs/FLAGS.md",
+      "description": "upstream FLAGS.md to fetch (forks or mirrors can be pointed at)"
+    },
+    "fetch_timeout_s": {
+      "type": "integer",
+      "minimum": 1,
+      "default": 30
+    },
+    "matrix_colors": {
+      "type": "boolean",
+      "default": true,
+      "description": "green-on-black fzf theme (env HCFG_MATRIX=0 also opts out)"
+    }
+  }
+}

@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "hcfg/hprofile/config.schema.json",
+  "title": "hprofile local config (hworkspace/config/hprofile.json)",
+  "description": "Where the machine's specifics live: image, models dir, XRT path, and the seeds new profiles start from. Optional - absent means built-in generic defaults. Seed values may use the placeholders {image}, {models_dir}, {xrt_dir}; an entry whose value uses {xrt_dir} is skipped when xrt_dir is unset. Create with `hprofile init` (copies config.example.json).",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "image": {
+      "type": "string",
+      "default": "ghcr.io/peonist-ai/halogen-flash-server:latest",
+      "description": "container image seeded into new profiles"
+    },
+    "models_dir": {
+      "type": "string",
+      "default": "~/halogen-models",
+      "description": "host models directory (mounted read-only at /models)"
+    },
+    "xrt_dir": {
+      "type": "string",
+      "default": "",
+      "description": "host XRT install for NPU use, e.g. ~/.local/opt/xilinx/xrt; empty = curated entries using {xrt_dir} are skipped"
+    },
+    "accel_device": {
+      "type": "string",
+      "default": "",
+      "description": "host accelerator device path (e.g. /dev/accel/accel0); empty = curated entries using {accel_device} are skipped"
+    },
+    "curated_options": {
+      "type": "array",
+      "description": "ordered podman option pairs seeded into new profiles and offered by the TUI presets; empty array = built-in generic GPU set",
+      "items": {
+        "type": "array",
+        "minItems": 1,
+        "items": { "type": "string" }
+      }
+    },
+    "default_flags": {
+      "type": "object",
+      "description": "HALOGEN_* env pairs seeded into new profiles (model paths etc. - purely local knowledge)",
+      "additionalProperties": { "type": "string" }
+    },
+    "default_profile": {
+      "type": "string",
+      "default": "default",
+      "description": "profile name `hprofile init` creates"
+    }
+  }
+}

@@ -1,0 +1,24 @@
+#!/usr/bin/env python3
+"""Scripted stand-in for fzf.
+
+Pops the next selection from the FAKEFZF_SCRIPT queue. Guard: fzf invoked
+WITHOUT stdin data falls back to browsing the filesystem - a tty stdin
+here means that bug is back.
+"""
+import json
+import os
+import sys
+
+if sys.stdin.isatty():
+    print("BUG: fzf invoked with tty stdin (real fzf would browse files)",
+          file=sys.stderr)
+    sys.exit(2)
+sys.stdin.read()
+path = os.environ.get("FAKEFZF_SCRIPT")
+answers = json.load(open(path)) if path else {}
+queue = answers.get("fzf", [])
+if not queue:
+    sys.exit(130)  # Ctrl-C: no selection
+print(queue.pop(0))
+if path:
+    json.dump(answers, open(path, "w"))

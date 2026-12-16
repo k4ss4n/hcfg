@@ -1,0 +1,12 @@
+#!/usr/bin/env python3
+"""hctl-mcp - MCP server (stdio) for the halogen runner lifecycle and the
+bridged profile tools. Point your MCP host's command at this file."""
+import pathlib
+import sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2]))
+
+from hctl.mcp_server import main  # noqa: E402
+
+if __name__ == "__main__":
+    sys.exit(main())

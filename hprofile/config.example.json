@@ -1,0 +1,28 @@
+{
+  "image": "ghcr.io/peonist-ai/halogen-flash-server:latest",
+  "models_dir": "~/halogen-models",
+  "xrt_dir": "",
+  "accel_device": "",
+  "curated_options": [
+    ["--pull=always"],
+    ["-t"],
+    ["--device", "/dev/kfd"],
+    ["--device", "/dev/dri"],
+    ["--device", "{accel_device}"],
+    ["--group-add", "keep-groups"],
+    ["--security-opt", "seccomp=unconfined"],
+    ["--security-opt", "no-new-privileges"],
+    ["--ipc=host"],
+    ["--ulimit", "memlock=-1:-1"],
+    ["--network", "none"],
+    ["--cap-drop", "NET_ADMIN"],
+    ["--cap-drop", "NET_RAW"],
+    ["-v", "{xrt_dir}:/opt/xilinx/xrt:ro"]
+  ],
+  "default_flags": {
+    "HALOGEN_CHECKPOINT": "/models/qwen38-flash-next-v2.hgn",
+    "HALOGEN_TOKENIZER": "/models/tokenizer",
+    "HALOGEN_API_PORT": "8731"
+  },
+  "default_profile": "default"
+}

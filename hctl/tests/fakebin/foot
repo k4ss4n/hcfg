@@ -1,0 +1,8 @@
+#!/bin/sh
+# Stand-in terminal emulator for the viewer tests: drop the foot arguments up
+# to -- and exec the command in-line. No window exists or is needed: the
+# tests observe the watcher/tail processes this spawns, which is exactly the
+# mechanism viewer_close governs.
+while [ "$#" -gt 0 ] && [ "$1" != "--" ]; do shift; done
+[ "$#" -gt 0 ] && shift
+exec "$@"

@@ -1,0 +1,11 @@
+#!/usr/bin/env python3
+"""hctl - halogen runner lifecycle (start/stop/swap/status/journal)."""
+import pathlib
+import sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2]))
+
+from hctl.cli import main  # noqa: E402
+
+if __name__ == "__main__":
+    sys.exit(main())

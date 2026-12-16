@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Everything the local machine contributes lives in the workspace and is
+# never committed; only the schemas describing those files are (see
+# schemas/). Each tool also honors HCFG_WORKSPACE - wherever it points,
+# that directory is local state and must stay out of git.
+hworkspace/

@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "hcfg/profile.schema.json",
+  "title": "runner profile (workspace/profiles/<name>.json)",
+  "description": "Written and validated by hprofile; hctl reads only `options[].key==port` and the `run` section, and trusts hprofile to have validated on write.",
+  "type": "object",
+  "required": ["name", "options", "flags"],
+  "additionalProperties": false,
+  "properties": {
+    "name": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9._-]+$",
+      "description": "must equal the filename stem"
+    },
+    "protected": {
+      "type": "boolean",
+      "default": false,
+      "description": "true refuses every mutation (copy stays allowed); set explicitly by the user, never shipped"
+    },
+    "options": {
+      "type": "array",
+      "description": "ordered list rendered into the podman command. The five special keys below are consumed by the runner template; every other entry is appended verbatim as `key [value]`. Entries marked required cannot be removed.",
+      "items": {
+        "type": "object",
+        "required": ["key"],
+        "additionalProperties": false,
+        "properties": {
+          "key": { "type": "string", "minLength": 1 },
+          "value": { "type": "string" },
+          "required": { "type": "boolean", "default": false }
+        }
+      }
+    },
+    "flags": {
+      "type": "object",
+      "description": "HALOGEN_* env pairs passed as podman `-e K=V`; semantics belong to halogen, hprofile stores them without judging values.",
+      "additionalProperties": { "type": "string" }
+    },
+    "run": {
+      "type": "object",
+      "description": "hctl's own settings for driving this profile (see run-settings.schema.json). hprofile is the editor, hctl the owner of semantics.",
+      "additionalProperties": true
+    }
+  }
+}

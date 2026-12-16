@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "hcfg/run-settings.schema.json",
+  "title": "run settings (profile `run` section)",
+  "description": "The only typed section of a profile. hctl owns these semantics - it steers what happens AROUND a runner; the values never reach podman or the engine env. hprofile is the editor. Both tools read the `x-settings` table of THIS file as the single source of truth when present (env HCFG_RUN_SETTINGS_SCHEMA overrides the path) and fall back to an embedded copy pinned by a test. Defaults resolve at read time and are never materialized into profile files.",
+  "type": "object",
+  "required": [
+    "schema",
+    "x-settings"
+  ],
+  "additionalProperties": true,
+  "properties": {
+    "schema": {
+      "const": 1
+    },
+    "x-settings": {
+      "type": "object",
+      "description": "setting name -> {type, default, min?, max?, help}; types: bool | int.",
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "type",
+          "default",
+          "help"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "type": {
+            "enum": [
+              "bool",
+              "int"
+            ]
+          },
+          "default": {},
+          "min": {
+            "type": "integer"
+          },
+          "max": {
+            "type": "integer"
+          },
+          "help": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  },
+  "x-settings": {
+    "viewer": {
+      "type": "bool",
+      "default": true,
+      "help": "tail the runner log in a terminal window"
+    },
+    "viewer_close": {
+      "type": "bool",
+      "default": true,
+      "help": "close the viewer when the runner exits"
+    },
+    "ready_timeout": {
+      "type": "int",
+      "default": 120,
+      "min": 5,
+      "max": 3600,
+      "help": "seconds to wait for a runner to become ready"
+    },
+    "cold_start_no_timeout": {
+      "type": "bool",
+      "default": true,
+      "help": "cold start (free port) waits for ready forever"
+    }
+  }
+}

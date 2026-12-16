@@ -1,0 +1,5 @@
+{
+  "probe_desktop": true,
+  "terminal_pref": ["foot", "kitty", "ghostty", "alacritty", "xterm"],
+  "journal_mcp": true
+}
