@@ -5,13 +5,14 @@ through **file contracts** and a **CLI contract** only; shared plumbing
 (workspace resolution, the run-settings table) exists exactly once, in
 the `hcfg/` library:
 
-```
-hflags ──writes──▶ flags.json ──reads──┐
-                                       ├─▶ hprofile
-hprofile ──writes──▶ profiles/*.json ──reads──┐      │
-hprofile ──writes──▶ runners/<p>_runner.py ──execs──▶ hctl / hctl-mcp
-                                   ▲                │
-                    control sockets ┴── status/stop ┘
+```mermaid
+flowchart TD
+    hflags -->|writes| flags["flags.json"]
+    flags -->|reads| hprofile
+    hprofile -->|writes| profiles["profiles/*.json"]
+    hprofile -->|writes| runner["runners/&lt;p&gt;_runner.py"]
+    profiles -->|reads| hctl["hctl / hctl-mcp"]
+    hctl -->|"execs; status / stop<br/>(control socket)"| runner
 ```
 
 | Contract | Producer | Consumer | File |
