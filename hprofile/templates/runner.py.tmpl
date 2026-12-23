@@ -169,6 +169,14 @@ class Relay:
                 if self._closing:
                     return
                 child = subprocess.Popen(self.exec_cmd, stdin=client, stdout=client,
+                                         # podman-exec diagnostics stay OFF the
+                                         # console: between `podman run` starting
+                                         # and the container existing (image pull
+                                         # window, or a spawn that failed) every
+                                         # probe would otherwise flash "no such
+                                         # container" once per second and bury
+                                         # the real error above it.
+                                         stderr=subprocess.DEVNULL,
                                          start_new_session=True)
                 self._children[child] = client
             child.wait()
@@ -325,6 +333,32 @@ def health_poller(app, url):
         app.exited.wait(1)
 
 
+def missing_mounts():
+    """Host-side bind sources that do not exist, checked before any podman
+    work. An absent source aborts `podman run` only after the image pull
+    has already been paid, with a one-line statfs error that gets buried
+    under relay retry noise - a fresh host without the models directory
+    must instead fail in one second with an actionable line."""
+    paths = [CONFIG["models_dir"]]
+    for entry in CONFIG["options"]:
+        if entry["key"] in ("-v", "--volume"):
+            src = (entry.get("value") or "").split(":", 1)[0]
+            if src:
+                paths.append(src)
+        elif entry["key"] == "--mount":
+            for token in (entry.get("value") or "").split(","):
+                if token.split("=", 1)[0] in ("src", "source"):
+                    paths.append(token.split("=", 1)[1])
+    missing = []
+    for path in paths:
+        expanded = os.path.expanduser(path)
+        if not expanded.startswith(("/", "./")):
+            continue  # named volume: nothing host-side to check
+        if not os.path.exists(expanded):
+            missing.append(expanded)
+    return list(dict.fromkeys(missing))
+
+
 def main():
     ap = argparse.ArgumentParser(
         description="Generated halogen runner (config baked in).")
@@ -341,6 +375,15 @@ def main():
         print(shlex.join(cmd))
         print(f"relay {host}:{port} -> container loopback :{relay_port} (no container network)")
         return 0
+
+    # Preflight before anything is bound or pulled: a missing mount source
+    # fails here in one second, not after a paid image pull.
+    missing = missing_mounts()
+    if missing:
+        sys.exit("mount source(s) not present on this host: "
+                 + ", ".join(missing)
+                 + " (create them or fix the profile: hprofile set-option "
+                 f"{CONFIG['name']} models_dir <existing-dir>)")
 
     # The control socket binds first: it is the live-runner proof and the
     # double-start guard, and checking it costs nothing before real work.

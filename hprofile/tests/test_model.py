@@ -142,3 +142,24 @@ def test_blank_profile_seeds_from_config(ws):
     assert meta["image"] == "example.org/img:v1"
     assert meta["models_dir"] == "/srv/models"
     assert prof["flags"] == {"HALOGEN_CTX": "1"}
+
+
+def test_autopick_port_skips_busy_ports():
+    """Seeding on a host that already serves the default port must move to
+    the next free one and say so; a free port is left untouched."""
+    import socket
+    with socket.socket() as busy:
+        busy.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        busy.bind(("", 0))
+        busy.listen(1)
+        port = busy.getsockname()[1]
+        prof = {"options": [{"key": "port", "value": str(port)}]}
+        note = model.autopick_port(prof)
+        assert note and "busy" in note
+        picked = next(e for e in prof["options"] if e["key"] == "port")["value"]
+        assert port < int(picked) <= port + 50
+        assert model.port_free(int(picked))
+    # the base port is free again now: untouched, no note
+    prof = {"options": [{"key": "port", "value": str(port)}]}
+    assert model.autopick_port(prof) is None
+    assert prof["options"][0]["value"] == str(port)

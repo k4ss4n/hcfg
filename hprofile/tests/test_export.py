@@ -16,6 +16,9 @@ from hprofile import runner_gen
 def make_profile(hp, name="exp"):
     r = hp("create", name)
     assert r.returncode == 0, r.stdout
+    # pin the port: create autopicks past busy ports on the test host,
+    # and the dry-run assertions below check a fixed value
+    assert hp("set-option", name, "port", "8731").returncode == 0
     return name
 
 

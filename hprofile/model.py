@@ -199,6 +199,42 @@ def set_protected(workspace, name: str, on: bool) -> tuple[bool, str]:
 
 # --- creation ---------------------------------------------------------------
 
+def port_free(port: int) -> bool:
+    """Whether this host could still bind the wildcard on that port.
+    init/create run on the target host, so the answer is honest there."""
+    import socket
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+            s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            s.bind(("", port))
+        return True
+    except OSError:
+        return False
+
+
+def autopick_port(profile: dict):
+    """Seeding-time port fix: a blank profile copying a default port that
+    is already taken on THIS host would produce a runner that dies on
+    bind. Move to the next free port (up to +50) and return a note;
+    returns None when the port was free. Never fails: if the whole window
+    is taken the port stays as seeded, with a note."""
+    for entry in profile.get("options", []):
+        if entry.get("key") != "port":
+            continue
+        try:
+            base = int(entry["value"])
+        except (TypeError, ValueError):
+            return None
+        if port_free(base):
+            return None
+        for candidate in range(base + 1, base + 51):
+            if port_free(candidate):
+                entry["value"] = str(candidate)
+                return f"port {base} is busy on this host, seeded {candidate} instead"
+        return f"port {base} is busy and {base + 1}-{base + 50} are too; kept {base}"
+    return None
+
+
 def blank_profile(name: str, cfg: dict) -> dict:
     """Skeleton created by `create`: the five required fields seeded from
     the local config, plus the config's seed flags (may be empty)."""
@@ -207,7 +243,7 @@ def blank_profile(name: str, cfg: dict) -> dict:
         ("models_dir", cfg["models_dir"]),
         ("name_prefix", f"halogen-{name}"),
         ("host", "0.0.0.0"),
-        ("port", "8731"),
+        ("port", str(cfg.get("port", "8731"))),
     )]
     # Curated extras from the config, skipping the five runner fields
     # (already seeded above) - this is what the TUI's "add option" presets

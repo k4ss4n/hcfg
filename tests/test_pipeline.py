@@ -55,9 +55,13 @@ def test_full_pipeline(tmp_path, ws):
     assert {f["flag"] for f in catalog["flags"]} == {"HALOGEN_CTX", "HALOGEN_TEMPERATURE"}
 
     # --- hprofile: profile + exported runner ---------------------------------
+    models = tmp_path / "models"
+    models.mkdir()
     assert tool("hprofile", "hprofile", "init", ws=ws).returncode == 0
     assert tool("hprofile", "hprofile", "create", "svc", ws=ws).returncode == 0
     assert tool("hprofile", "hprofile", "set-option", "svc", "port", "18950", ws=ws).returncode == 0
+    assert tool("hprofile", "hprofile", "set-option", "svc", "models_dir",
+                str(models), ws=ws).returncode == 0
     # flags come from the catalog hflags produced (picker CLI surface here)
     assert tool("hprofile", "hprofile", "add-flag", "svc", "HALOGEN_CTX", "262144", ws=ws).returncode == 0
     assert tool("hprofile", "hprofile", "set-run", "svc", "viewer", "false", ws=ws).returncode == 0
@@ -68,6 +72,8 @@ def test_full_pipeline(tmp_path, ws):
     # second profile to swap to (same port)
     assert tool("hprofile", "hprofile", "create", "svc2", ws=ws).returncode == 0
     assert tool("hprofile", "hprofile", "set-option", "svc2", "port", "18950", ws=ws).returncode == 0
+    assert tool("hprofile", "hprofile", "set-option", "svc2", "models_dir",
+                str(models), ws=ws).returncode == 0
     assert tool("hprofile", "hprofile", "set-run", "svc2", "viewer", "false", ws=ws).returncode == 0
     assert tool("hprofile", "hprofile", "write", "svc2", ws=ws).returncode == 0
 
@@ -117,3 +123,53 @@ def test_stop_swallows_no_live_runner(ws):
     nothing running is a clean refusal, exit 1, no side effects."""
     r = tool("hctl", "hctl", "stop", "ghost", ws=ws)
     assert r.returncode == 1 and "no live runner" in r.stdout
+
+
+def _runner_env(ws, **extra):
+    return dict(os.environ, HCFG_WORKSPACE=str(ws),
+                FAKEPOD_STATE=str(ws / "podstate"),
+                PATH=f"{FAKEBIN}{os.pathsep}{os.environ['PATH']}", **extra)
+
+
+def test_runner_preflight_missing_mount_source(ws):
+    """Fresh-host trap (real 2026-12 incident): a models dir that was
+    never created must fail the runner in one second with an actionable
+    line - not after a paid image pull, buried under relay retry noise."""
+    assert tool("hprofile", "hprofile", "init", ws=ws).returncode == 0
+    assert tool("hprofile", "hprofile", "create", "ghost", ws=ws).returncode == 0
+    assert tool("hprofile", "hprofile", "set-option", "ghost", "port",
+                "18961", ws=ws).returncode == 0
+    assert tool("hprofile", "hprofile", "set-option", "ghost", "models_dir",
+                str(ws / "ghost-models"), ws=ws).returncode == 0
+    assert tool("hprofile", "hprofile", "write", "ghost", ws=ws).returncode == 0
+    r = subprocess.run([sys.executable, str(ws / "runners" / "ghost_runner.py")],
+                       capture_output=True, text=True, env=_runner_env(ws),
+                       timeout=30)
+    blob = r.stdout + r.stderr
+    assert r.returncode != 0
+    assert "ghost-models" in blob and "not present" in blob
+    # preflight fires before any podman work: nothing was pulled or run
+    assert "--pull" not in blob and not (ws / "podstate").exists()
+
+
+def test_runner_spawn_failure_surfaces_without_exec_spam(ws):
+    """While podman run is still resolving (image pull) or after it failed,
+    the runner's own health probes must not flash podman-exec errors on
+    the console; the only surviving error is the run's own reason."""
+    models = ws / "models"
+    models.mkdir()
+    assert tool("hprofile", "hprofile", "init", ws=ws).returncode == 0
+    assert tool("hprofile", "hprofile", "create", "nosy", ws=ws).returncode == 0
+    assert tool("hprofile", "hprofile", "set-option", "nosy", "port",
+                "18962", ws=ws).returncode == 0
+    assert tool("hprofile", "hprofile", "set-option", "nosy", "models_dir",
+                str(models), ws=ws).returncode == 0
+    assert tool("hprofile", "hprofile", "write", "nosy", ws=ws).returncode == 0
+    env = _runner_env(ws, FAKEPOD_RUN_FAIL="halogen-nosy", FAKEPOD_RUN_FAIL_DELAY="2",
+                      FAKEPOD_EXEC_NOISE="halogen-nosy")
+    r = subprocess.run([sys.executable, str(ws / "runners" / "nosy_runner.py")],
+                       capture_output=True, text=True, env=env, timeout=30)
+    blob = r.stdout + r.stderr
+    assert "statfs" in blob                    # the real reason survives
+    assert "no such container" not in blob     # probe noise stays hidden
+    assert r.returncode == 125 and "exited 125" in blob

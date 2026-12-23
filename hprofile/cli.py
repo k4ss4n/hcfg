@@ -151,7 +151,11 @@ def cmd_create(ws, args):
             return 1
         ok, msg = model.copy(ws, name, source)
     else:
-        ok, msg = model.copy(ws, name, model.blank_profile(name, _config(ws)))
+        blank = model.blank_profile(name, _config(ws))
+        note = model.autopick_port(blank)
+        ok, msg = model.copy(ws, name, blank)
+        if ok and note:
+            msg = f"{msg} ({note})"
     return _fail("create", msg) if not ok else _done("create", msg)
 
 
@@ -266,7 +270,11 @@ def cmd_init(ws, args):
     if model.list_profiles(ws):
         lines.append("profiles: profiles already exist, none created")
     else:
-        ok, msg = model.copy(ws, name, model.blank_profile(name, _config(ws)))
+        blank = model.blank_profile(name, _config(ws))
+        note = model.autopick_port(blank)
+        ok, msg = model.copy(ws, name, blank)
+        if ok and note:
+            msg = f"{msg} ({note})"
         lines.append(f"profile: {msg}" if ok else f"profile: FAILED {msg}")
     for line in lines:
         print(line)

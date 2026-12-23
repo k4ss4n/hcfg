@@ -15,6 +15,12 @@ Injection knobs (env):
   FAKEPOD_SLOW        name_prefix whose `exec` answers health slowly
                       (slow model load -> exercises the cold-start gate)
   FAKEPOD_SLOW_DELAY  seconds a slow health probe sleeps first (default 8)
+  FAKEPOD_RUN_FAIL    name_prefix whose `run` prints a statfs-style error
+                      to stderr and exits 125 (mount source missing at
+                      spawn -> exercises runner failure surfacing)
+  FAKEPOD_RUN_FAIL_DELAY  seconds such a `run` lives before failing (default 2)
+  FAKEPOD_EXEC_NOISE  name_prefix whose `exec` prints "no such container"
+                      on stderr and exits 1 (pre-spawn probe window)
 """
 import os
 import signal
@@ -27,6 +33,15 @@ a = sys.argv[1:]
 if a and a[0] == "run":
     name = a[a.index("--name") + 1]
     open(os.path.join(STATE, name), "w").write(str(os.getpid()))
+    fail = os.environ.get("FAKEPOD_RUN_FAIL", "")
+    if fail and name.startswith(fail + "-"):
+        # a real failing run creates the container first (pull + create
+        # succeed); the pid file lets the runner's teardown find it
+        open(os.path.join(STATE, name), "w").write(str(os.getpid()))
+        time.sleep(float(os.environ.get("FAKEPOD_RUN_FAIL_DELAY", "2")))
+        print("Error: statfs /no/such/dir: no such file or directory",
+              file=sys.stderr)
+        sys.exit(125)
     crash = os.environ.get("FAKEPOD_CRASH", "")
     if crash and name.startswith(crash + "-"):
         time.sleep(float(os.environ.get("FAKEPOD_CRASH_DELAY", "0")))
@@ -43,6 +58,14 @@ elif a and a[0] == "exec":
     # a crashing container answers no health: the relay would otherwise
     # happily serve /health 200 through a dead container (race window)
     name = a[2] if len(a) > 2 else ""
+    noise = os.environ.get("FAKEPOD_EXEC_NOISE", "")
+    if noise and name.startswith(noise + "-"):
+        # like a missing container: nothing answers on the client socket,
+        # so the probe's request dies with an empty reply
+        os.close(0)
+        print(f'Error: no container with name or ID "{name}" found: '
+              "no such container", file=sys.stderr)
+        sys.exit(1)
     crash = os.environ.get("FAKEPOD_CRASH", "")
     if crash and name.startswith(crash + "-"):
         sys.exit(1)
