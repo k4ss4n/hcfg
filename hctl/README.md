@@ -26,7 +26,11 @@ pulls and model loads happen inside that gate; `--timeout` or the
 profile's `ready_timeout` opts down. Swap is a transaction: preflight
 target → stop current → wait for the port → spawn → gate on ready →
 on failure stop the gate-failed target (it may still be alive and
-holding the port) and restore the fallback.
+holding the port) and restore the fallback. When a start or swap
+fails, the message names the engine's own fatal line and its hints —
+the last `halogen:` block of the runner log, verbatim (last log lines
+when a non-engine death left no such block) — with a `full log:`
+pointer; `hctl journal` remains the full view.
 
 ## `hctl-mcp` MCP server
 

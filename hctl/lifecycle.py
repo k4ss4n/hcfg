@@ -120,6 +120,37 @@ def spawn(ws, name, cfg) -> str:
     return where if win is None else f"{where}, {win}"
 
 
+def _fatal_block(lines):
+    """The last `halogen:` block in a log tail: the fatal line plus the
+    hint lines indented under it. The prefix is the entrypoint's
+    convention for everything it puts on stderr, and fatals print-then-
+    exit - so the LAST block is the fatal one, wherever startup noise
+    happened in between."""
+    for i in range(len(lines) - 1, -1, -1):
+        if lines[i].startswith("halogen:"):
+            end = i + 1
+            while end < len(lines) and lines[end][:1] in (" ", "\t"):
+                end += 1
+            return lines[i:end]
+    return []
+
+
+def _death_message(ws, name, where, why):
+    """Failure transparency, minimally: surface the engine's own fatal
+    line (and its hints) verbatim, not the whole startup log. Deaths
+    without an engine block (podman refusals, mount errors) fall back
+    to the log's last lines; the pointer to the full log stays either
+    way. hcfg frames, never paraphrases."""
+    lines = _tail(log_path(ws, name), 400)
+    block = _fatal_block(lines) or [l for l in lines if l.strip()][-3:]
+    if not block:
+        return f"{why} - see {where}"
+    return "\n".join(
+        [f"{why}: {block[0]}"]
+        + [f"      {line}" for line in block[1:]]
+        + [f"      full log: {where}"])
+
+
 def wait_ready(ws, name, timeout: int | None = DEFAULT_TIMEOUT, where=None):
     """Poll the control socket: ready -> ok; dead/failed state -> fail.
 
@@ -138,14 +169,16 @@ def wait_ready(ws, name, timeout: int | None = DEFAULT_TIMEOUT, where=None):
             if not seen_socket and time.monotonic() < start + 10:
                 time.sleep(0.5)
                 continue
-            return False, f"'{name}' died during startup - see {where}"
+            return False, _death_message(ws, name, where,
+                                         f"'{name}' died during startup")
         seen_socket = True
         state = snap.get("state")
         if state == "ready":
             return True, "ready"
         if state in ("failed", "stopped"):
-            return False, (f"'{name}' ended in state {state} "
-                           f"(exit {snap.get('exit_code')}) - see {where}")
+            return False, _death_message(
+                ws, name, where,
+                f"'{name}' ended in state {state} (exit {snap.get('exit_code')})")
         time.sleep(1)
     return False, (f"'{name}' not ready within {timeout}s (state "
                    f"{(sockets.status(ws, name) or {}).get('state')}) - see {where}")
